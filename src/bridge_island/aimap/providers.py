@@ -24,6 +24,15 @@ PARAMS: dict[str, Any] = {"temperature": 0, "max_tokens": 8000}
 LIVE = ("anthropic", "openai", "ollama")
 
 
+def set_temperature(value: float) -> None:
+    """Sampling temperature for every call. It is part of each cassette key, so runs at different
+    temperatures never answer for each other. Use 0 for stated confidence and a value above 0
+    (with ``--trials`` of 2 or more) for the sample-agreement flag."""
+    if not 0 <= value <= 2:
+        raise ValueError("temperature must be between 0 and 2")
+    PARAMS["temperature"] = int(value) if float(value).is_integer() else float(value)
+
+
 class ProviderError(RuntimeError):
     """A provider cannot be used (missing key, missing SDK, unreachable server)."""
 

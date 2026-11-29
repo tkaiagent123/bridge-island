@@ -153,6 +153,18 @@ def _parser() -> argparse.ArgumentParser:
     )
     ai.add_argument("--perturbed-n", type=int, default=20, help="perturbed cases per example")
     ai.add_argument("--cassettes", type=Path, help="cassette directory")
+    ai.add_argument(
+        "--temperature",
+        type=float,
+        default=0,
+        help="sampling temperature (default 0); above 0 with --trials 2+ for the agreement flag",
+    )
+    ai.add_argument(
+        "--agreement-threshold",
+        type=float,
+        default=0.8,
+        help="flag an entry when fewer than this share of samples agree (default 0.8)",
+    )
 
     rules = add("check-rules", "run the G1-G6 rule checks on an example")
     rules.add_argument("--example", choices=ALL_EXAMPLES, default="aviation")
@@ -399,6 +411,8 @@ def _cmd_experiment(args: argparse.Namespace) -> int:
             "variants": [v.strip() for v in args.variant.split(",") if v.strip()],
             "perturbed_n": args.perturbed_n,
             "cassettes": args.cassettes,
+            "temperature": args.temperature,
+            "agreement_threshold": args.agreement_threshold,
         }
     trials = args.trials or (1 if args.name == "ai-mapping" else 1000)
     experiments.run(args.name, load_world(args.example), args.seed, args.out, trials, **options)

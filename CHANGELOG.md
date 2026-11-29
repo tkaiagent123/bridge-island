@@ -7,6 +7,7 @@ and the project follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- `ai-mapping`: a **sample-agreement flag**. `--temperature` sets the sampling temperature (part of every cassette key) and `--agreement-threshold` the cut-off. With `--trials` of 2 or more the experiment writes `ai_mapping_agreement.csv` (agreement per entry) and `ai_mapping_flags.csv` (escape rate and review load for stated confidence, for agreement and for either, with seeded 95% intervals over cases). Each scored entry now carries a behaviour fingerprint in `ai_mapping_entries.csv`.
 - A **Tour** tab for first-time readers: the architecture, the data flow (play all six messages or step through one) and the faults (a red dashed line and a cross show where messages stop, a red dot is a message that cannot be trusted), drawn as inline SVG with CSS animation only (no script; honours reduced motion). Each fault links to a run of it. The Insulin loop tab has the same tour drawn for its own devices.
 
 - The in-browser page counts visits anonymously with GoatCounter (no cookies, nothing you enter), and says so.
