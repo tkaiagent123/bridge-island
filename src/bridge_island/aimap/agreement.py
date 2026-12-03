@@ -54,7 +54,8 @@ def entry_agreement(trials: Sequence[Any]) -> dict[tuple[str, str, str, str, str
                 marks.setdefault(r.entry, []).append(r.behaviour or r.cls)
         for entry, seen in marks.items():
             modal = Counter(seen).most_common(1)[0][1]
-            out[(*key, entry)] = modal / len(items)
+            entry_key = (*key, entry)
+            out[entry_key] = modal / len(items)
     return out
 
 

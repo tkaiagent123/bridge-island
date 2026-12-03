@@ -1,10 +1,9 @@
 """Sample agreement as a review flag: fingerprints, a(e), and the two flags on the same entries."""
 
-from tests.test_aimap_run import Scripted, oracle_text
-
 from bridge_island.aimap import agreement, run
 from bridge_island.aimap import providers as P
 from bridge_island.aimap.task import Task, plain_task
+from tests.test_aimap_run import Scripted, oracle_text
 
 LAT = "PlanningDisplay.nav_lat_deg"
 
