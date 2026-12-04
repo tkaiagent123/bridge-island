@@ -235,6 +235,17 @@ every case, which tests the derivation.
   similar name, otherwise mark it removed; infer the unit and angle conversions from the two
   representations. It cannot recode an enumeration. If a model does not beat it, say so.
 
+**Sample agreement as a second flag.** Run the same prompts several times at a temperature above
+0 (`--trials 5 --temperature 1`). For each hand-written entry of a case, `a(e)` is the share of
+samples whose proposed entry behaves like the most common answer: same wiring, same outputs on
+fixed test values taken from the hand-written entry. An entry is flagged when `a(e)` is below
+`--agreement-threshold` (default 0.8). `ai_mapping_agreement.csv` gives `a(e)` per entry and
+`ai_mapping_flags.csv` judges both flags on the same wrong, accepted entries: escape rate and review
+load for stated confidence, for agreement, and the escape rate when either flag is read. The
+temperature is part of every cassette key, so a run at temperature 1 never answers for one at 0.
+A model that is wrong the same way every time is not caught by agreement; the file reports that
+case as an escape.
+
 **Replay.** Replay is the default and the only mode used in tests and CI. A live run writes every
 response to a cassette (`experiments/ai_mapping/cassettes/<provider>__<model>.jsonl`, keyed by a
 hash of the prompt, model, settings and trial, holding no prompt text and no key), so anyone can
@@ -274,7 +285,8 @@ names an enumerated element can hold, because the interface description lists on
 This shows a mechanism; it does not show that a model is fit for real certification work.
 
 Files: `ai_mapping_trials.csv` (one row per trial), `ai_mapping_entries.csv` (one row per entry per
-trial, with class, confidence and reason), `ai_mapping_summary.csv`, `ai_mapping.png` (stacked
+trial, with class, confidence, reason and behaviour fingerprint), `ai_mapping_agreement.csv` and
+`ai_mapping_flags.csv` (with `--trials` of 2 or more), `ai_mapping_summary.csv`, `ai_mapping.png` (stacked
 bars of the entry classes, when matplotlib is installed).
 
 ## 6. Closed loop

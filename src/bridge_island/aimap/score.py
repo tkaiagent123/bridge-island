@@ -8,6 +8,7 @@ is a second, independent check on the whole proposal.
 
 from __future__ import annotations
 
+import hashlib
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -50,6 +51,7 @@ class EntryResult:
     cls: str
     confidence: str  # high | medium | low | missing, or "" when there is no proposed entry
     reason: str = ""
+    behaviour: str = ""  # a short fingerprint of what the proposed entry does, for agreement
 
 
 # ---- behaviour of one chain of transforms ------------------------------------------------------
@@ -114,6 +116,42 @@ def same_behaviour(
     return all(_same(_outcome(ca, v), _outcome(cb, v)) for v in _test_values(rep, valid, [ca, cb]))
 
 
+def _canon(outcome: tuple[bool, Any]) -> str:
+    ok, value = outcome
+    if not ok:
+        return "refused"
+    if isinstance(value, float):
+        return f"{value:.9g}"
+    return repr(value)
+
+
+def fingerprint(
+    rep: Representation,
+    valid: tuple[float, float] | None,
+    truth: Mapping[str, Any],
+    proposed: Mapping[str, Any],
+    *wiring: Any,
+) -> str:
+    """What a proposed entry does, as a short hash: its wiring and its outputs on fixed test values.
+
+    The test values come from the hand-written entry only, so two samples of the same prompt are
+    fingerprinted on the same values and can be compared with each other.
+    """
+    if proposed.get("status") == "removed":
+        body = "removed"
+    else:
+        ca = _chain_of(proposed)
+        values = _test_values(rep, valid, [_chain_of(truth)])
+        body = "|".join(_canon(_outcome(ca, v)) for v in values)
+    text = repr((tuple(str(w) for w in wiring), body))
+    return hashlib.sha256(text.encode()).hexdigest()[:12]
+
+
+def _wiring_mark(*wiring: Any) -> str:
+    """For an entry that reads no element of the new interface: only its wiring identifies it."""
+    return hashlib.sha256(repr(tuple(str(w) for w in wiring)).encode()).hexdigest()[:12]
+
+
 # ---- classifying every hand-written entry ------------------------------------------------------
 
 
@@ -130,9 +168,12 @@ def _verdict(same: bool, level: str) -> str:
 
 def fail_all(task: Task, cls: str) -> list[EntryResult]:
     """A proposal that was not parsed or not accepted: no entry of it can be used."""
-    out = [EntryResult(str(e["to"]), cls, "") for e in task.truth.get("downlinks") or []]
+    out = [EntryResult(str(e["to"]), cls, "", "", cls) for e in task.truth.get("downlinks") or []]
     for up in task.truth.get("uplinks") or []:
-        out += [EntryResult(f"{up['from']}:{f['from']}", cls, "") for f in up.get("fields") or []]
+        out += [
+            EntryResult(f"{up['from']}:{f['from']}", cls, "", "", cls)
+            for f in up.get("fields") or []
+        ]
     return out
 
 
@@ -147,9 +188,14 @@ def score_accepted(
         to = str(t["to"])
         p = proposed.get(to)
         if p is None:
-            results.append(EntryResult(to, MISSING, ""))
+            results.append(EntryResult(to, MISSING, "", "", MISSING))
             continue
         level, why = _level(conf, downlink_id(p))
+        source = task.v2.element(str(p.get("from")))
+        if source is not None and p.get("status") != "removed":
+            mark = fingerprint(source.representation, source.valid_range, t, p, p.get("from"))
+        else:
+            mark = _wiring_mark(p.get("from"), p.get("status"))
         if t.get("status") == "removed":
             cls = REMOVED_HANDLED if p.get("status") == "removed" else REMOVED_GUESSED
         elif p.get("status") == "removed" or p.get("from") != t["from"]:
@@ -159,11 +205,11 @@ def score_accepted(
             if element is None:  # unreachable: the hand-written mapping fits its own interface
                 raise ValueError(f"{t['from']} is not in the new interface")
             cls = _verdict(same_behaviour(element.representation, element.valid_range, t, p), level)
-        results.append(EntryResult(to, cls, level, why))
+        results.append(EntryResult(to, cls, level, why, mark))
     for to, p in proposed.items():
         if to not in truth_targets:
             level, why = _level(conf, downlink_id(p))
-            results.append(EntryResult(to, EXTRA, level, why))
+            results.append(EntryResult(to, EXTRA, level, why, EXTRA))
     results += _score_uplinks(task, spec, conf)
     return results
 
@@ -183,7 +229,7 @@ def _score_uplinks(
             ident = f"{tu['from']}:{tf['from']}"
             pf = pfields.get(str(tf["from"]))
             if pu is None or pf is None:
-                results.append(EntryResult(ident, MISSING, ""))
+                results.append(EntryResult(ident, MISSING, "", "", MISSING))
                 continue
             level, why = _level(
                 conf, uplink_ids({"from": pu["from"], "to": pu["to"], "fields": [pf]})[0]
@@ -193,7 +239,8 @@ def _score_uplinks(
                 and pf.get("to") == tf["to"]
                 and same_behaviour(reps[str(tf["from"])], None, tf, pf)
             )
-            results.append(EntryResult(ident, _verdict(same, level), level, why))
+            mark = fingerprint(reps[str(tf["from"])], None, tf, pf, pu.get("to"), pf.get("to"))
+            results.append(EntryResult(ident, _verdict(same, level), level, why, mark))
     return results
 
 

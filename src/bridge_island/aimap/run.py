@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from bridge_island import experiments as ex
-from bridge_island.aimap import cassette, controls, score
+from bridge_island.aimap import agreement, cassette, controls, score
 from bridge_island.aimap.evaluate import ACCEPTED, Evaluation, evaluate
 from bridge_island.aimap.prompt import build_prompt
 from bridge_island.aimap.providers import (
@@ -22,6 +22,7 @@ from bridge_island.aimap.providers import (
     Request,
     cassette_name,
     live_provider,
+    set_temperature,
 )
 from bridge_island.aimap.stats import bootstrap, ratio
 from bridge_island.aimap.task import Task, plain_task
@@ -125,6 +126,7 @@ def entry_rows(t: Trial) -> list[dict[str, Any]]:
             "class": r.cls,
             "confidence": r.confidence,
             "reason": r.reason,
+            "behaviour": r.behaviour,
         }
         for r in t.evaluation.results
     ]
@@ -281,10 +283,13 @@ def ai_mapping(
     variants: Sequence[str] = ("plain",),
     perturbed_n: int = 20,
     cassettes: Path | None = None,
+    temperature: float = 0,
+    agreement_threshold: float = agreement.DEFAULT_TAU,
 ) -> dict[str, Path]:
     bad = [v for v in variants if v not in VARIANTS]
     if bad:
         raise ValueError(f"unknown variant {bad[0]!r}; choose from {', '.join(VARIANTS)}")
+    set_temperature(temperature)
     base = plain_task(example)
     tasks = [t for v in variants for t in make_tasks(base, v, seed, perturbed_n)]
     directory = cassette_dir(cassettes)
@@ -319,9 +324,19 @@ def ai_mapping(
     }
     summary = summary_rows(results, seed)
     files["summary"] = ex._write_csv(out / "ai_mapping_summary.csv", summary)
+    if trials >= 2 and any(t.model != "control" for t in results):
+        files["agreement"] = ex._write_csv(
+            out / "ai_mapping_agreement.csv", agreement.agreement_rows(results)
+        )
+        files["flags"] = ex._write_csv(
+            out / "ai_mapping_flags.csv",
+            agreement.flag_rows(results, seed, agreement_threshold),
+        )
+        if temperature == 0:
+            print("  note: several samples at temperature 0 mostly agree; use --temperature 1")
     png = plot(results, out / "ai_mapping.png")
     if png:
         files["plot"] = png
-    print(f"AI-proposed mappings, {example} ({ex.LABEL}); seed {seed}")
+    print(f"AI-proposed mappings, {example} ({ex.LABEL}); seed {seed}; temperature {temperature}")
     print_table(summary)
     return files
